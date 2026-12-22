@@ -68,8 +68,8 @@ textarea{resize:vertical;min-height:80px}
 .bk{font-size:.75rem;color:var(--muted);display:flex;align-items:center;gap:6px}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
 .dot.ok{background:var(--good)} .dot.warn{background:var(--marigold)} .dot.err{background:var(--bad)}
-.seg{display:grid;grid-template-columns:repeat(4,1fr);background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:3px;gap:3px}
-.seg button{border:none;background:transparent;min-height:38px;padding:6px 2px;font-size:.82rem;color:var(--muted)}
+.seg{display:grid;grid-template-columns:repeat(5,1fr);background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:3px;gap:3px}
+.seg button{border:none;background:transparent;min-height:38px;padding:6px 1px;font-size:.76rem;color:var(--muted)}
 .seg button[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgb(0 0 0 / .12)}
 .filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 @media (max-width:480px){.filters{grid-template-columns:1fr 1fr}.filters select:first-child{grid-column:1 / -1}}
@@ -80,6 +80,12 @@ textarea{resize:vertical;min-height:80px}
 .exp .m{font-size:.8rem;color:var(--muted);overflow-wrap:anywhere}
 .exp .ph{font-family:var(--mono);font-size:.78rem;color:var(--muted);text-align:right}
 .tag{font-size:.7rem;padding:1px 7px;border-radius:6px;border:1px solid var(--line);background:var(--surface-2);margin-right:4px}
+.task{display:flex;align-items:flex-start;gap:10px;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:44px;font:inherit;color:var(--ink)}
+.task .bx{flex:none;width:22px;height:22px;border:2px solid var(--muted);border-radius:6px;display:grid;place-items:center;font-size:14px;font-weight:700;margin-top:1px}
+.task.done .bx{background:var(--good);border-color:var(--good);color:#fff}
+.task.done .tx{text-decoration:line-through;color:var(--muted)}
+.task .tx{flex:1;overflow-wrap:anywhere}
+.prog{height:8px;background:var(--surface-2);border-radius:4px;overflow:hidden;margin-top:8px}.prog i{display:block;height:100%;background:var(--good)}
 .daylabel{font-size:.78rem;font-weight:600;color:var(--muted);margin-top:6px}
 .sumrow{display:flex;justify-content:space-between;font-weight:600;padding:4px 2px}
 .bars{display:flex;flex-direction:column;gap:10px}
@@ -245,6 +251,7 @@ dialog::backdrop{background:rgb(10 20 28 / .5)}
         <p class="note" id="storeNote">Everything is stored only on this phone. Save a backup now and then (to Files or iCloud Drive), and before changing phones.</p>
       </div>
       <input type="file" id="importFile" accept=".csv,text/csv,text/plain" hidden>
+      <input type="file" id="taskFile" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden>
       <input type="file" id="placesFile" accept=".xlsx,.csv,.kml,.gpx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden>
       <input type="file" id="restoreFile" accept=".json,application/json" hidden>
     </div>
@@ -432,7 +439,7 @@ function render(){
   if(D.current!=="__all"&&!tripOf(D.current)) D.current=D.trips[0]?.id||"__all";
   renderTripSel();
   $("#fab").hidden=D.current==="__all"||!D.trips.length;
-  $("#fabScan").hidden=UI.tab==="places"; $("#fabAdd").textContent=UI.tab==="places"?"+ Place":"+ Expense";
+  $("#fab").hidden=$("#fab").hidden||UI.tab==="tasks"; $("#fabScan").hidden=UI.tab==="places"; $("#fabAdd").textContent=UI.tab==="places"?"+ Place":"+ Expense";
   renderBk();
   if(!D.trips.length){ $("#view").innerHTML=`<div class="card empty"><h2>No trips yet</h2><p>Add a trip with the families travelling and how many people each has. Then log expenses as you go.</p><button class="primary" id="emptyNew">Create a trip</button></div>`; return; }
   D.current==="__all"?renderAll():renderTrip(cur());
@@ -473,6 +480,8 @@ function renderTrip(t){
       <div class="card"><h3 style="margin-bottom:10px">Paid by</h3>${bars(groupBy(ex,e=>nameOf(t,e.paidBy)),c)}</div>`;
   } else if(UI.tab==="places"){
     body=renderPlaces(t);
+  } else if(UI.tab==="tasks"){
+    body=renderTasks(t);
   } else {
     const rows=balances(t),st=settleUp(rows);
     body=`<div class="card"><div class="tbl"><table><thead><tr><th>Family</th><th class="r">Paid</th><th class="r">Share</th><th class="r">Balance</th></tr></thead>
@@ -493,7 +502,7 @@ function renderTrip(t){
     <div class="tile"><span class="label">Per day</span><span class="v">${d?money(tot/d,c):"—"}</span><span class="s">${d?d+" days":"Set dates"}</span></div>
     <div class="tile"><span class="label">Person / day</span><span class="v">${d&&h?money(tot/h/d,c):"—"}</span><span class="s">&nbsp;</span></div>
   </div>
-  <div class="seg" role="tablist">${[["expenses","Expenses"],["breakdown","Breakdown"],["shares","Settle up"],["places","Places"]].map(([k,l])=>`<button role="tab" aria-selected="${UI.tab===k}" data-tab="${k}">${l}</button>`).join("")}</div>
+  <div class="seg" role="tablist">${[["expenses","Expenses"],["breakdown","Breakdown"],["shares","Settle up"],["places","Places"],["tasks","Checklist"]].map(([k,l])=>`<button role="tab" aria-selected="${UI.tab===k}" data-tab="${k}">${l}</button>`).join("")}</div>
   ${body}`;
 }
 
@@ -507,6 +516,15 @@ document.addEventListener("click",ev=>{
   if(b.dataset.om){ const p=(cur().pins||[]).find(x=>x.id===b.dataset.om); if(p){ location.href=omLink(p); setTimeout(()=>{ if(document.visibilityState==="visible") toast("If nothing opened, install Organic Maps from the App Store."); },1800); } return; }
   if(b.dataset.gm){ const p=(cur().pins||[]).find(x=>x.id===b.dataset.gm); if(p) window.open(gmLink(p),"_blank"); return; }
   if(b.dataset.pedit){ openPlace((cur().pins||[]).find(x=>x.id===b.dataset.pedit)); return; }
+  if(b.dataset.task){ const k=(cur().tasks||[]).find(x=>x.id===b.dataset.task); if(k){ k.done=!k.done; k.doneAt=k.done?Date.now():null; save(); render(); } return; }
+  if(b.dataset.tdel){ const t=cur(); t.tasks=(t.tasks||[]).filter(x=>x.id!==b.dataset.tdel); save(); render(); toast("Task removed"); return; }
+  if(b.dataset.tday!==undefined){ UI.tday=b.dataset.tday; render(); return; }
+  if(b.id==="tkHide"){ UI.hideDone=!UI.hideDone; render(); return; }
+  if(b.id==="tkImport"){ UI.replaceTasks=false; $("#taskFile").click(); return; }
+  if(b.id==="tkReplace"){ if(!b.dataset.armed){ b.dataset.armed="1"; b.textContent=`Tap again: remove all ${(cur().tasks||[]).length} tasks, then import a file`; return; }
+    UI.replaceTasks=true; $("#taskFile").click(); return; }
+  if(b.id==="tkAdd"){ const i=$("#tkNew"), v=i.value.trim(); if(!v) return; const t=cur(); t.tasks=t.tasks||[];
+    t.tasks.push({id:uid("tk_"),text:v,section:"My tasks",date:(UI.tday&&UI.tday!=="__open")?UI.tday:todayIso(),done:false,seq:t.tasks.length}); save(); render(); toast("Task added"); return; }
   if(b.id==="kmlBtn"){ exportKml(cur()); return; }
   if(b.id==="plImport"){ UI.replacePins=false; $("#placesFile").click(); return; }
   if(b.id==="plReplace"){ if(!b.dataset.armed){ b.dataset.armed="1"; b.textContent=`Tap again: remove all ${(cur().pins||[]).length} places, then import a file`; return; }
@@ -945,6 +963,64 @@ async function importPlaces(f){
   if(missing&&navigator.onLine){ await sleep(1500); findMissing(t); }
 }
 $("#placesFile").onchange=ev=>{ const f=ev.target.files[0]; ev.target.value=""; if(f) importPlaces(f); };
+
+
+/* ---------- checklist ---------- */
+const todayIso=()=>{ const d=new Date(); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; };
+function taskDayLabel(t,iso){ if(!iso) return "Any day"; const i=tripDays(t).indexOf(iso); const base=shortDate(iso); return (iso===todayIso()?"Today · ":"")+(i>=0?`Day ${i+1} · ${base}`:base); }
+function renderTasks(t){
+  const all=t.tasks||[], done=all.filter(x=>x.done).length;
+  const dates=[...new Set(all.map(x=>x.date||""))].sort((a,b)=>(a||"9").localeCompare(b||"9"));
+  if(UI.tday===undefined) UI.tday=dates.includes(todayIso())?todayIso():"";
+  const sel=UI.tday;
+  const chips=[["","All"],["__open","Not done"],...dates.map(d=>[d,d?(d===todayIso()?"Today":shortDate(d)):"Any day"])];
+  const list=all.filter(x=>sel===""?true:sel==="__open"?!x.done:(x.date||"")===sel).filter(x=>!(UI.hideDone&&x.done))
+    .sort((a,b)=>(a.date||"9").localeCompare(b.date||"9")||(a.seq??999)-(b.seq??999));
+  let lastD=null,lastS=null;
+  const pct=all.length?Math.round(done*100/all.length):0;
+  return `<div class="card" style="display:flex;flex-direction:column;gap:8px">
+      ${all.length?`<div class="bar-row"><b>${done} of ${all.length} done</b><span class="note">${pct}%</span></div><div class="prog"><i style="width:${pct}%"></i></div>`
+        :`<p class="note" style="margin:0">Import a checklist from Excel or CSV: one row per task, with columns <b>Date</b>, <b>Section</b>, <b>Task</b> and optionally <b>Done</b>. Ticks are saved on this phone and in your backup.</p>`}
+      <button id="tkImport" class="warm">Import checklist from Excel or CSV</button>
+      ${all.length?`<button id="tkReplace">Replace the checklist with a new file</button><button id="tkHide">${UI.hideDone?"Show done tasks":"Hide done tasks"}</button>`:""}
+      <div class="bar-row" style="gap:6px"><input id="tkNew" placeholder="Add a task" style="flex:1;min-width:0"><button id="tkAdd" class="primary">Add</button></div>
+    </div>
+    ${all.length?`<div class="chips" role="toolbar" aria-label="Day">${chips.map(([k,l])=>`<button data-tday="${esc(k)}" aria-pressed="${sel===k}">${esc(l)}</button>`).join("")}</div>`:""}
+    ${list.length?`<div class="list">${list.map(x=>{ let h=""; const d=x.date||"";
+      if(d!==lastD){ h+=`<div class="daylabel">${esc(taskDayLabel(t,d))}</div>`; lastD=d; lastS=null; }
+      if((x.section||"")!==lastS){ lastS=x.section||""; if(lastS) h+=`<div class="note" style="font-weight:600;margin:2px 0 -2px">${esc(lastS)}</div>`; }
+      return h+`<div style="display:flex;gap:4px;align-items:stretch"><button class="task ${x.done?"done":""}" data-task="${esc(x.id)}" role="checkbox" aria-checked="${!!x.done}"><span class="bx">${x.done?"✓":""}</span><span class="tx">${esc(x.text)}${x.note?`<span class="note" style="display:block">${esc(x.note)}</span>`:""}</span></button>
+        ${x.section==="My tasks"?`<button class="ghost" data-tdel="${esc(x.id)}" aria-label="Remove task" style="min-width:36px;padding:4px">✕</button>`:""}</div>`; }).join("")}</div>`
+    :all.length?`<div class="card empty"><h3>${sel==="__open"||UI.hideDone?"All done here":"Nothing on this day"}</h3><p>Pick another day above.</p></div>`:""}`;
+}
+const THDR=[["text",/^(task|item|to.?do|check|activity|action|what)/i],["date",/^(date|day)\b/i],["section",/^(section|group|list|when|category|stage)/i],["done",/^(done|status|tick|checked|complete)/i],["note",/^(note|remark|comment|detail)/i]];
+function rowsToTasks(rows,t){
+  rows=rows.map(r=>r.map(c=>c instanceof Date?c:String(c??"").trim()));
+  const hi=rows.findIndex(r=>r.some(c=>typeof c==="string"&&THDR[0][1].test(c))); if(hi<0) return [];
+  const col={}; rows[hi].map(String).forEach((h,i)=>{ for(const [k,re] of THDR){ if(col[k]===undefined&&re.test(h)){ col[k]=i; break; } } });
+  const out=[];
+  for(const r of rows.slice(hi+1)){ const g=k=>col[k]===undefined?"":r[col[k]]; const text=String(g("text")||"").trim(); if(!text) continue;
+    const dv=g("date"); const date=dv!==""?(toDay(dv,t)||null):null;
+    out.push({text,section:String(g("section")||""),date,note:String(g("note")||""),done:/^(y|yes|done|true|1|✓|x)$/i.test(String(g("done")||"")),seq:out.length}); }
+  return out;
+}
+async function importTasks(f){
+  const t=cur(); const n=f.name.toLowerCase(); let got=[];
+  try{
+    if(/\.csv$/.test(n)) got=rowsToTasks(parseCsv(await f.text()),t);
+    else { await loadXlsx(); const wb=XLSX.read(await f.arrayBuffer(),{type:"array",cellDates:true});
+      for(const sn of wb.SheetNames){ const g=rowsToTasks(XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:""}),t); if(g.length>got.length) got=g; } }
+  }catch(e){ toast(e.message&&e.message.startsWith("Couldn't")?e.message:"Couldn't read that file. Save it as .xlsx or .csv and try again."); return; }
+  if(!got.length){ toast("No tasks found. Use one row per task with a column called Task."); return; }
+  if(UI.replaceTasks){ t.tasks=(t.tasks||[]).filter(x=>x.section==="My tasks"); UI.replaceTasks=false; }
+  t.tasks=t.tasks||[]; let added=0,updated=0;
+  for(const k of got){ const same=t.tasks.find(q=>q.text.toLowerCase()===k.text.toLowerCase()&&(q.section||"")===(k.section||""));
+    if(same){ Object.assign(same,{date:k.date,seq:k.seq,note:k.note}); if(k.done&&!same.done) same.done=true; updated++; continue; }
+    t.tasks.push({id:uid("tk_"),...k}); added++; }
+  save(); UI.tday=undefined; render();
+  toast(`Added ${added} task${added===1?"":"s"}${updated?`, updated ${updated}`:""}.`);
+}
+$("#taskFile").onchange=ev=>{ const f=ev.target.files[0]; ev.target.value=""; if(f) importTasks(f); };
 
 function exportKml(t){
   const x=s=>esc(s);
