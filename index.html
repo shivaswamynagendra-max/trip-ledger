@@ -289,6 +289,22 @@ dialog::backdrop{background:rgb(10 20 28 / .5)}
   </form>
 </dialog>
 
+<!-- Payment sheet -->
+<dialog id="payDlg">
+  <form class="sheet" id="payForm" method="dialog">
+    <header><button type="button" class="ghost" data-close>Cancel</button><h2>Record a payment</h2><button type="submit" class="ghost" style="font-weight:700">Save</button></header>
+    <div class="body"><div class="form">
+      <label>Who paid<select id="payFrom"></select></label>
+      <label>Paid to<select id="payTo"></select></label>
+      <label>Amount<input type="number" id="payAmt" inputmode="decimal" min="1" step="1" required></label>
+      <label>Date<input type="date" id="payDate"></label>
+      <label class="full">Note<input type="text" id="payNote" placeholder="optional, e.g. UPI, cash"></label>
+    </div>
+    <span class="note">Money paid back between families. It reduces what is owed and is not counted as trip spending.</span>
+    <span class="note" id="payErr" role="alert" style="color:var(--bad)"></span></div>
+  </form>
+</dialog>
+
 <!-- Document sheets -->
 <dialog id="docDlg">
   <form class="sheet" id="docForm" method="dialog">
@@ -401,13 +417,14 @@ function balances(t){
     const {alloc}=splitOf(e,t); const w=alloc.reduce((s,a)=>s+a.w,0); if(!w) continue;
     for(const a of alloc) if(rows[a.id]) rows[a.id].share+=amt*a.w/w;
   }
-  return Object.values(rows).map(r=>({...r,bal:r.paid-r.share}));
+  for(const y of (t.payments||[])){ const a=Number(y.amount)||0; if(rows[y.from]) rows[y.from].sent=(rows[y.from].sent||0)+a; if(rows[y.to]) rows[y.to].recv=(rows[y.to].recv||0)+a; }
+  return Object.values(rows).map(r=>({...r,sent:r.sent||0,recv:r.recv||0,bal:r.paid-r.share+(r.sent||0)-(r.recv||0)}));
 }
 function settleUp(rows){
-  const cred=rows.filter(r=>r.bal>0.5).map(r=>({n:r.p.name,v:r.bal})).sort((a,b)=>b.v-a.v);
-  const debt=rows.filter(r=>r.bal<-0.5).map(r=>({n:r.p.name,v:-r.bal})).sort((a,b)=>b.v-a.v);
+  const cred=rows.filter(r=>r.bal>0.5).map(r=>({n:r.p.name,id:r.p.id,v:r.bal})).sort((a,b)=>b.v-a.v);
+  const debt=rows.filter(r=>r.bal<-0.5).map(r=>({n:r.p.name,id:r.p.id,v:-r.bal})).sort((a,b)=>b.v-a.v);
   const out=[];let i=0,j=0;
-  while(i<debt.length&&j<cred.length){const x=Math.min(debt[i].v,cred[j].v);out.push({from:debt[i].n,to:cred[j].n,v:x});debt[i].v-=x;cred[j].v-=x;if(debt[i].v<0.5)i++;if(cred[j].v<0.5)j++;}
+  while(i<debt.length&&j<cred.length){const x=Math.min(debt[i].v,cred[j].v);out.push({from:debt[i].n,to:cred[j].n,fromId:debt[i].id,toId:cred[j].id,v:x});debt[i].v-=x;cred[j].v-=x;if(debt[i].v<0.5)i++;if(cred[j].v<0.5)j++;}
   return out;
 }
 function groupBy(list,key){const m=new Map();for(const e of list){const k=key(e)||"Unspecified";m.set(k,(m.get(k)||0)+(Number(e.amount)||0));}return [...m.entries()].sort((a,b)=>b[1]-a[1]);}
@@ -475,7 +492,7 @@ function render(){
   if(D.current!=="__all"&&!tripOf(D.current)) D.current=D.trips[0]?.id||"__all";
   renderTripSel();
   $("#fab").hidden=D.current==="__all"||!D.trips.length;
-  $("#fab").hidden=$("#fab").hidden||UI.tab==="tasks"||UI.tab==="docs"; $("#fabScan").hidden=UI.tab==="places"; $("#fabAdd").textContent=UI.tab==="places"?"+ Place":"+ Expense";
+  $("#fab").hidden=$("#fab").hidden||UI.tab==="tasks"||UI.tab==="docs"||UI.tab==="shares"; $("#fabScan").hidden=UI.tab==="places"; $("#fabAdd").textContent=UI.tab==="places"?"+ Place":"+ Expense";
   renderBk();
   if(!D.trips.length){ $("#view").innerHTML=`<div class="card empty"><h2>No trips yet</h2><p>Add a trip with the families travelling and how many people each has. Then log expenses as you go.</p><button class="primary" id="emptyNew">Create a trip</button></div>`; return; }
   D.current==="__all"?renderAll():renderTrip(cur());
@@ -524,8 +541,10 @@ function renderTrip(t){
     const rows=balances(t),st=settleUp(rows);
     body=`<div class="card"><div class="tbl"><table><thead><tr><th>Family</th><th class="r">Paid</th><th class="r">Share</th><th class="r">Balance</th></tr></thead>
       <tbody>${rows.map(r=>`<tr><td>${esc(r.p.name)} <span class="note">×${r.p.count}</span></td><td class="r num">${money(r.paid,c)}</td><td class="r num">${money(r.share,c)}</td><td class="r num ${r.bal>0.5?"pos":r.bal<-0.5?"neg":""}">${r.bal>0.5?"+":r.bal<-0.5?"−":""}${money(Math.abs(r.bal),c)}</td></tr>`).join("")}</tbody></table></div>
-      <p class="note" style="margin:8px 0 0">Shared costs split per person; one-person costs go fully to that family. What an adult pays counts for their family. + means they get money back.</p></div>
-      <div class="card"><h3 style="margin-bottom:8px">Settle up</h3>${st.length?`<ul class="settle">${st.map(x=>`<li><b>${esc(x.from)}</b> pays <b>${esc(x.to)}</b> <span class="num">${money(x.v,c)}</span></li>`).join("")}</ul>`:`<p class="note">Everyone is square.</p>`}</div>`;
+      <p class="note" style="margin:8px 0 0">Shared costs split per person; one-person costs go fully to that family. What an adult pays counts for their family. Money already paid back is counted. + means they get money back.</p></div>
+      <div class="card"><h3 style="margin-bottom:8px">Still to settle</h3>${st.length?`<ul class="settle">${st.map(x=>`<li style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="flex:1"><b>${esc(x.from)}</b> pays <b>${esc(x.to)}</b> <span class="num">${money(x.v,c)}</span></span><button class="primary" data-paid="${esc(x.fromId)}|${esc(x.toId)}|${Math.round(x.v)}" style="min-height:36px;padding:4px 12px">Mark paid</button></li>`).join("")}</ul>`:`<p class="note">Everyone is square.</p>`}
+        <button id="payAdd" style="margin-top:8px;width:100%">Record a payment (part amount)</button></div>
+      ${(t.payments||[]).length?`<div class="card"><h3 style="margin-bottom:8px">Payments made</h3><ul class="settle">${[...t.payments].sort((a,b)=>(b.date||"").localeCompare(a.date||"")).map(y=>`<li style="display:flex;align-items:center;gap:8px"><span style="flex:1"><b>${esc(nameOf(t,y.from))}</b> paid <b>${esc(nameOf(t,y.to))}</b> <span class="num">${money(y.amount,c)}</span><span class="note" style="display:block">${esc(shortDate(y.date))}${y.note?" · "+esc(y.note):""}</span></span><button class="ghost" data-paydel="${esc(y.id)}" aria-label="Remove payment" style="min-width:36px;padding:4px">✕</button></li>`).join("")}</ul></div>`:""}`;
   }
   $("#view").innerHTML=`
   <div class="card">
@@ -554,6 +573,11 @@ document.addEventListener("click",ev=>{
   if(b.dataset.om){ const p=(cur().pins||[]).find(x=>x.id===b.dataset.om); if(p){ location.href=omLink(p); setTimeout(()=>{ if(document.visibilityState==="visible") toast("If nothing opened, install Organic Maps from the App Store."); },1800); } return; }
   if(b.dataset.gm){ const p=(cur().pins||[]).find(x=>x.id===b.dataset.gm); if(p) window.open(gmLink(p),"_blank"); return; }
   if(b.dataset.pedit){ openPlace((cur().pins||[]).find(x=>x.id===b.dataset.pedit)); return; }
+  if(b.dataset.paid){ const [f,to,v]=b.dataset.paid.split("|"); const t=cur(); t.payments=t.payments||[];
+    t.payments.push({id:uid("py_"),from:f,to,amount:Number(v),date:todayISO(),note:""}); save(); render(); toast(`Recorded: ${nameOf(t,f)} paid ${nameOf(t,to)}`); return; }
+  if(b.dataset.paydel){ if(!b.dataset.armed){ b.dataset.armed="1"; b.textContent="Remove?"; b.style.minWidth="70px"; return; }
+    const t=cur(); t.payments=(t.payments||[]).filter(y=>y.id!==b.dataset.paydel); save(); render(); toast("Payment removed"); return; }
+  if(b.id==="payAdd"){ openPay(); return; }
   if(b.dataset.dcat!==undefined){ UI.dcat=b.dataset.dcat; render(); return; }
   if(b.dataset.doc){ openDoc(b.dataset.doc); return; }
   if(b.id==="docAdd"){ openDocForm(null); return; }
@@ -755,7 +779,8 @@ function report(t){
     ...groupBy(ex,e=>e.category).map(([k,v])=>`• ${k}: ${money(v,c)}`), "", "*By place*",
     ...groupBy(ex,e=>e.location).map(([k,v])=>`• ${k}: ${money(v,c)}`), "", "*Balances*",
     ...rows.map(r=>`• ${r.p.name}: paid ${money(r.paid,c)}, share ${money(r.share,c)} → ${r.bal>0.5?"gets back "+money(r.bal,c):r.bal<-0.5?"owes "+money(-r.bal,c):"square"}`),
-    "", "*Settle up*", ...(st.length?st.map(x=>`• ${x.from} pays ${x.to} ${money(x.v,c)}`):["• Everyone is square"]), "", "— Trip Ledger"];
+    ...((t.payments||[]).length?["", "*Payments made*", ...t.payments.map(y=>`• ${nameOf(t,y.from)} paid ${nameOf(t,y.to)} ${money(y.amount,c)} (${shortDate(y.date)})`)]:[]),
+    "", "*Still to settle*", ...(st.length?st.map(x=>`• ${x.from} pays ${x.to} ${money(x.v,c)}`):["• Everyone is square"]), "", "— Trip Ledger"];
   return L.filter((l,i,a)=>!(l===""&&a[i-1]==="")).join("\n");
 }
 const q=v=>{const s=String(v??"");return /[",\n]/.test(s)?`"${s.replace(/"/g,'""')}"`:s;};
@@ -1063,6 +1088,17 @@ async function importTasks(f){
 }
 $("#taskFile").onchange=ev=>{ const f=ev.target.files[0]; ev.target.value=""; if(f) importTasks(f); };
 
+
+
+/* ---------- settle-up payments ---------- */
+function openPay(){ const t=cur(); const ents=entities(t); const st=settleUp(balances(t));
+  const o=ents.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join(""); $("#payFrom").innerHTML=o; $("#payTo").innerHTML=o;
+  if(st[0]){ $("#payFrom").value=st[0].fromId; $("#payTo").value=st[0].toId; } else if(ents[1]) $("#payTo").value=ents[1].id;
+  $("#payAmt").value=""; $("#payDate").value=todayISO(); $("#payNote").value=""; $("#payErr").textContent=""; $("#payDlg").showModal(); }
+$("#payForm").addEventListener("submit",ev=>{ ev.preventDefault(); const t=cur(); const f=$("#payFrom").value,to=$("#payTo").value,a=Number($("#payAmt").value);
+  if(f===to){ $("#payErr").textContent="Pick two different families."; return; } if(!(a>0)){ $("#payErr").textContent="Enter the amount paid."; return; }
+  t.payments=t.payments||[]; t.payments.push({id:uid("py_"),from:f,to,amount:a,date:$("#payDate").value||todayISO(),note:$("#payNote").value.trim()});
+  save(); $("#payDlg").close(); render(); toast("Payment recorded"); });
 
 /* ---------- documents (IndexedDB, this phone only) ---------- */
 const DOC_CATS=["IDs","Permits","Flight tickets","Hotel vouchers","Bookings & payments","Medical","Insurance","Other"];
