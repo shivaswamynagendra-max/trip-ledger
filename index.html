@@ -68,8 +68,8 @@ textarea{resize:vertical;min-height:80px}
 .bk{font-size:.75rem;color:var(--muted);display:flex;align-items:center;gap:6px}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
 .dot.ok{background:var(--good)} .dot.warn{background:var(--marigold)} .dot.err{background:var(--bad)}
-.seg{display:grid;grid-template-columns:repeat(5,1fr);background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:3px;gap:3px}
-.seg button{border:none;background:transparent;min-height:38px;padding:6px 1px;font-size:.76rem;color:var(--muted)}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:3px;gap:3px}
+.seg button{border:none;background:transparent;min-height:38px;padding:6px 1px;font-size:.84rem;color:var(--muted)}
 .seg button[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgb(0 0 0 / .12)}
 .filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 @media (max-width:480px){.filters{grid-template-columns:1fr 1fr}.filters select:first-child{grid-column:1 / -1}}
@@ -86,6 +86,13 @@ textarea{resize:vertical;min-height:80px}
 .task.done .tx{text-decoration:line-through;color:var(--muted)}
 .task .tx{flex:1;overflow-wrap:anywhere}
 .prog{height:8px;background:var(--surface-2);border-radius:4px;overflow:hidden;margin-top:8px}.prog i{display:block;height:100%;background:var(--good)}
+.docgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.doc{display:flex;flex-direction:column;gap:6px;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px;font:inherit;color:var(--ink);min-height:44px}
+.doc .th{width:100%;aspect-ratio:4/3;border-radius:8px;background:var(--surface-2) center/cover no-repeat;display:grid;place-items:center;font-weight:700;color:var(--muted);font-size:.9rem}
+.doc b{font-size:.88rem;overflow-wrap:anywhere;line-height:1.25}.doc small{color:var(--muted);font-size:.75rem}
+#viewDlg .body{padding:0;display:flex;flex-direction:column;flex:1;min-height:0}
+#viewDlg img{max-width:100%;display:block;margin:0 auto;touch-action:pinch-zoom}
+#viewDlg iframe{flex:1;width:100%;border:0;min-height:60vh;background:#fff}
 .daylabel{font-size:.78rem;font-weight:600;color:var(--muted);margin-top:6px}
 .sumrow{display:flex;justify-content:space-between;font-weight:600;padding:4px 2px}
 .bars{display:flex;flex-direction:column;gap:10px}
@@ -282,6 +289,35 @@ dialog::backdrop{background:rgb(10 20 28 / .5)}
   </form>
 </dialog>
 
+<!-- Document sheets -->
+<dialog id="docDlg">
+  <form class="sheet" id="docForm" method="dialog">
+    <header><button type="button" class="ghost" data-close>Cancel</button><h2 id="docTitle">Add documents</h2><button type="submit" class="ghost" style="font-weight:700">Save</button></header>
+    <div class="body">
+      <div class="form">
+        <label class="full" id="docFileRow">Files<input type="file" id="docFiles" accept="image/*,application/pdf" multiple></label>
+        <label>Category<select id="docCat"></select></label>
+        <label>Whose<select id="docWho"></select></label>
+        <label class="full">Name<input type="text" id="docName" placeholder="optional, e.g. Aadhaar – Chinmayi"></label>
+        <label class="full" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="docAll" style="width:auto;min-height:auto"> Show in all my trips (IDs, medical)</label>
+      </div>
+      <span class="note">Pick photos, scans or PDFs. On iPhone you can also take a photo. Documents are kept only on this phone, work offline, and are not part of the backup.</span>
+      <span class="note" id="docErr" role="alert" style="color:var(--bad)"></span>
+      <button type="button" class="danger" id="docDelete" hidden>Delete document</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="viewDlg">
+  <div class="sheet">
+    <header><button type="button" class="ghost" data-close>Close</button><h2 id="viewTitle" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></h2><button type="button" class="ghost" id="viewMore" style="font-weight:700">Edit</button></header>
+    <div class="body" id="viewBody"></div>
+    <div class="bar-row" style="padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));gap:8px;border-top:1px solid var(--line)">
+      <button type="button" class="primary" id="viewShare" style="flex:1">Share or save</button>
+      <button type="button" id="viewOpen" style="flex:1" hidden>Open full PDF</button>
+    </div>
+  </div>
+</dialog>
+
 <!-- Backup sheet -->
 <dialog id="bkDlg">
   <form class="sheet" id="bkForm" method="dialog">
@@ -439,7 +475,7 @@ function render(){
   if(D.current!=="__all"&&!tripOf(D.current)) D.current=D.trips[0]?.id||"__all";
   renderTripSel();
   $("#fab").hidden=D.current==="__all"||!D.trips.length;
-  $("#fab").hidden=$("#fab").hidden||UI.tab==="tasks"; $("#fabScan").hidden=UI.tab==="places"; $("#fabAdd").textContent=UI.tab==="places"?"+ Place":"+ Expense";
+  $("#fab").hidden=$("#fab").hidden||UI.tab==="tasks"||UI.tab==="docs"; $("#fabScan").hidden=UI.tab==="places"; $("#fabAdd").textContent=UI.tab==="places"?"+ Place":"+ Expense";
   renderBk();
   if(!D.trips.length){ $("#view").innerHTML=`<div class="card empty"><h2>No trips yet</h2><p>Add a trip with the families travelling and how many people each has. Then log expenses as you go.</p><button class="primary" id="emptyNew">Create a trip</button></div>`; return; }
   D.current==="__all"?renderAll():renderTrip(cur());
@@ -482,6 +518,8 @@ function renderTrip(t){
     body=renderPlaces(t);
   } else if(UI.tab==="tasks"){
     body=renderTasks(t);
+  } else if(UI.tab==="docs"){
+    body=renderDocs(t);
   } else {
     const rows=balances(t),st=settleUp(rows);
     body=`<div class="card"><div class="tbl"><table><thead><tr><th>Family</th><th class="r">Paid</th><th class="r">Share</th><th class="r">Balance</th></tr></thead>
@@ -502,7 +540,7 @@ function renderTrip(t){
     <div class="tile"><span class="label">Per day</span><span class="v">${d?money(tot/d,c):"—"}</span><span class="s">${d?d+" days":"Set dates"}</span></div>
     <div class="tile"><span class="label">Person / day</span><span class="v">${d&&h?money(tot/h/d,c):"—"}</span><span class="s">&nbsp;</span></div>
   </div>
-  <div class="seg" role="tablist">${[["expenses","Expenses"],["breakdown","Breakdown"],["shares","Settle up"],["places","Places"],["tasks","Checklist"]].map(([k,l])=>`<button role="tab" aria-selected="${UI.tab===k}" data-tab="${k}">${l}</button>`).join("")}</div>
+  <div class="seg" role="tablist">${[["expenses","Expenses"],["breakdown","Breakdown"],["shares","Settle up"],["places","Places"],["tasks","Checklist"],["docs","Documents"]].map(([k,l])=>`<button role="tab" aria-selected="${UI.tab===k}" data-tab="${k}">${l}</button>`).join("")}</div>
   ${body}`;
 }
 
@@ -516,6 +554,9 @@ document.addEventListener("click",ev=>{
   if(b.dataset.om){ const p=(cur().pins||[]).find(x=>x.id===b.dataset.om); if(p){ location.href=omLink(p); setTimeout(()=>{ if(document.visibilityState==="visible") toast("If nothing opened, install Organic Maps from the App Store."); },1800); } return; }
   if(b.dataset.gm){ const p=(cur().pins||[]).find(x=>x.id===b.dataset.gm); if(p) window.open(gmLink(p),"_blank"); return; }
   if(b.dataset.pedit){ openPlace((cur().pins||[]).find(x=>x.id===b.dataset.pedit)); return; }
+  if(b.dataset.dcat!==undefined){ UI.dcat=b.dataset.dcat; render(); return; }
+  if(b.dataset.doc){ openDoc(b.dataset.doc); return; }
+  if(b.id==="docAdd"){ openDocForm(null); return; }
   if(b.dataset.task){ const k=(cur().tasks||[]).find(x=>x.id===b.dataset.task); if(k){ k.done=!k.done; k.doneAt=k.done?Date.now():null; save(); render(); } return; }
   if(b.dataset.tdel){ const t=cur(); t.tasks=(t.tasks||[]).filter(x=>x.id!==b.dataset.tdel); save(); render(); toast("Task removed"); return; }
   if(b.dataset.tday!==undefined){ UI.tday=b.dataset.tday; render(); return; }
@@ -1021,6 +1062,101 @@ async function importTasks(f){
   toast(`Added ${added} task${added===1?"":"s"}${updated?`, updated ${updated}`:""}.`);
 }
 $("#taskFile").onchange=ev=>{ const f=ev.target.files[0]; ev.target.value=""; if(f) importTasks(f); };
+
+
+/* ---------- documents (IndexedDB, this phone only) ---------- */
+const DOC_CATS=["IDs","Permits","Flight tickets","Hotel vouchers","Bookings & payments","Medical","Insurance","Other"];
+const GLOBAL_CATS=["IDs","Medical","Insurance"];
+let DOCS=[]; let docDb=null;
+function idb(){ return docDb||(docDb=new Promise((ok,no)=>{ const r=indexedDB.open("tripledger-docs",1);
+  r.onupgradeneeded=()=>{ const db=r.result; db.createObjectStore("meta",{keyPath:"id"}); db.createObjectStore("files"); };
+  r.onsuccess=()=>ok(r.result); r.onerror=()=>no(r.error); })); }
+async function tx(store,mode,fn){ const db=await idb(); return new Promise((ok,no)=>{ const t=db.transaction(store,mode); const res=fn(t); t.oncomplete=()=>ok(res&&res.result!==undefined?res.result:res); t.onerror=()=>no(t.error); t.onabort=()=>no(t.error); }); }
+async function loadDocs(){ try{ const db=await idb(); DOCS=await new Promise((ok,no)=>{ const r=db.transaction("meta").objectStore("meta").getAll(); r.onsuccess=()=>ok(r.result||[]); r.onerror=()=>no(r.error); }); }catch{ DOCS=[]; } if(UI.tab==="docs") render(); }
+async function getFile(id){ const db=await idb(); return new Promise((ok,no)=>{ const r=db.transaction("files").objectStore("files").get(id); r.onsuccess=()=>ok(r.result); r.onerror=()=>no(r.error); }); }
+function docsFor(t){ return DOCS.filter(d=>d.trip===null||d.trip===t.id); }
+function whoOpts(t){ const n=[...(t.participants||[]),...membersOf(t)].map(p=>p.name).filter(Boolean); return ["Everyone",...new Set(n)]; }
+function renderDocs(t){
+  const ds=docsFor(t); const sel=UI.dcat||"";
+  const cats=DOC_CATS.filter(c=>ds.some(d=>d.cat===c));
+  const list=ds.filter(d=>!sel||d.cat===sel).sort((a,b)=>DOC_CATS.indexOf(a.cat)-DOC_CATS.indexOf(b.cat)||(a.who||"").localeCompare(b.who||"")||a.added-b.added);
+  let last=null;
+  return `<div class="card" style="display:flex;flex-direction:column;gap:8px">
+      <button id="docAdd" class="primary">+ Add documents</button>
+      <span class="note">IDs, permits, tickets and vouchers, ready offline. Kept only on this phone${ds.length?` · ${ds.length} saved`:""}.</span>
+    </div>
+    ${ds.length?`<div class="chips" role="toolbar" aria-label="Category"><button data-dcat="" aria-pressed="${!sel}">All</button>${cats.map(c=>`<button data-dcat="${esc(c)}" aria-pressed="${sel===c}">${esc(c)} ${ds.filter(d=>d.cat===c).length}</button>`).join("")}</div>`:""}
+    ${list.length?list.map(d=>{ let h=""; if(d.cat!==last){ if(last!==null) h+=`</div>`; h+=`<div class="daylabel">${esc(d.cat)}</div><div class="docgrid">`; last=d.cat; }
+      return h+`<button class="doc" data-doc="${esc(d.id)}"><span class="th" style="${d.thumb?`background-image:url(${d.thumb})`:""}">${d.thumb?"":(d.type==="application/pdf"?"PDF":"FILE")}</span><b>${esc(d.name)}</b><small>${esc(d.who||"Everyone")}${d.trip===null?" · all trips":""}</small></button>`; }).join("")+`</div>`
+    :`<div class="card empty"><h3>No documents yet</h3><p>Add photos or PDFs of IDs, permits, tickets and hotel vouchers so they open in seconds at a check post, even without signal.</p></div>`}`;
+}
+async function shrinkImage(file){
+  try{ const bm=await createImageBitmap(file,{imageOrientation:"from-image"});
+    const big=Math.max(bm.width,bm.height), k=Math.min(1,2200/big), c=document.createElement("canvas");
+    c.width=Math.round(bm.width*k); c.height=Math.round(bm.height*k); c.getContext("2d").drawImage(bm,0,0,c.width,c.height);
+    const blob=k<1||file.size>1.5e6?await new Promise(r=>c.toBlob(r,"image/jpeg",.86)):file;
+    const tk=Math.min(1,320/big), tc=document.createElement("canvas"); tc.width=Math.round(bm.width*tk); tc.height=Math.round(bm.height*tk);
+    tc.getContext("2d").drawImage(bm,0,0,tc.width,tc.height);
+    return {blob:blob||file,thumb:tc.toDataURL("image/jpeg",.7),type:(blob&&blob!==file)?"image/jpeg":file.type};
+  }catch{ return {blob:file,thumb:null,type:file.type}; }
+}
+async function pdfThumb(file){
+  try{ await loadScript("pdf/pdf.min.js"); pdfjsLib.GlobalWorkerOptions.workerSrc="pdf/pdf.worker.min.js"; const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise; const pg=await pdf.getPage(1);
+    const v=pg.getViewport({scale:1}); const sc=320/Math.max(v.width,v.height); const vp=pg.getViewport({scale:sc});
+    const c=document.createElement("canvas"); c.width=vp.width; c.height=vp.height; await pg.render({canvasContext:c.getContext("2d"),viewport:vp}).promise;
+    return c.toDataURL("image/jpeg",.7); }catch{ return null; }
+}
+function openDocForm(d){
+  UI.editDoc=d; const t=cur();
+  $("#docTitle").textContent=d?"Edit document":"Add documents"; $("#docErr").textContent="";
+  $("#docFileRow").hidden=!!d; $("#docFiles").value=""; $("#docDelete").hidden=!d; delete $("#docDelete").dataset.armed; $("#docDelete").textContent="Delete document";
+  $("#docCat").innerHTML=DOC_CATS.map(c=>`<option>${esc(c)}</option>`).join(""); $("#docCat").value=d?.cat||(UI.dcat||"IDs");
+  const w=whoOpts(t); if(d?.who&&!w.includes(d.who)) w.push(d.who);
+  $("#docWho").innerHTML=w.map(n=>`<option>${esc(n)}</option>`).join(""); $("#docWho").value=d?.who||"Everyone";
+  $("#docName").value=d?.name||""; $("#docAll").checked=d?d.trip===null:GLOBAL_CATS.includes($("#docCat").value);
+  $("#docDlg").showModal();
+}
+$("#docCat").onchange=()=>{ if(!UI.editDoc) $("#docAll").checked=GLOBAL_CATS.includes($("#docCat").value); };
+$("#docForm").addEventListener("submit",async ev=>{
+  ev.preventDefault(); const t=cur(); const d=UI.editDoc;
+  const meta={cat:$("#docCat").value,who:$("#docWho").value,trip:$("#docAll").checked?null:t.id};
+  try{
+    if(d){ Object.assign(d,meta,{name:$("#docName").value.trim()||d.name}); await tx("meta","readwrite",x=>x.objectStore("meta").put(d)); $("#docDlg").close(); $("#viewDlg").close(); render(); toast("Saved"); return; }
+    const files=[...$("#docFiles").files]; if(!files.length){ $("#docErr").textContent="Pick at least one photo or PDF."; return; }
+    $("#docErr").textContent="Saving…"; const base=$("#docName").value.trim();
+    for(const [i,f] of files.entries()){
+      const isPdf=f.type==="application/pdf"||/\.pdf$/i.test(f.name);
+      const r=isPdf?{blob:f,thumb:await pdfThumb(f),type:"application/pdf"}:await shrinkImage(f);
+      const name=base?(files.length>1?`${base} (${i+1})`:base):f.name.replace(/\.[^.]+$/,"");
+      const rec={id:uid("dc_"),name,...meta,type:r.type,size:r.blob.size,thumb:r.thumb,added:Date.now()};
+      const db=await idb(); await new Promise((ok,no)=>{ const x=db.transaction(["meta","files"],"readwrite"); x.objectStore("files").put(r.blob,rec.id); x.objectStore("meta").put(rec); x.oncomplete=ok; x.onerror=()=>no(x.error); x.onabort=()=>no(x.error); });
+      DOCS.push(rec);
+    }
+    if(navigator.storage&&navigator.storage.persist) navigator.storage.persist().catch(()=>{});
+    $("#docDlg").close(); UI.dcat=meta.cat; render(); toast(`Saved ${files.length} document${files.length>1?"s":""}`);
+  }catch(e){ $("#docErr").textContent="Couldn't save: the phone may be out of space."; }
+});
+$("#docDelete").onclick=async ev=>{ const b=ev.currentTarget, d=UI.editDoc; if(!d) return;
+  if(!b.dataset.armed){ b.dataset.armed="1"; b.textContent="Tap again to delete from this phone"; return; }
+  const db=await idb(); await new Promise(ok=>{ const x=db.transaction(["meta","files"],"readwrite"); x.objectStore("files").delete(d.id); x.objectStore("meta").delete(d.id); x.oncomplete=ok; x.onerror=ok; });
+  DOCS=DOCS.filter(x=>x.id!==d.id); $("#docDlg").close(); $("#viewDlg").close(); render(); toast("Document deleted"); };
+let viewUrl=null;
+async function openDoc(id){
+  const d=DOCS.find(x=>x.id===id); if(!d) return; const blob=await getFile(id); if(!blob){ toast("File missing on this phone"); return; }
+  if(viewUrl) URL.revokeObjectURL(viewUrl); viewUrl=URL.createObjectURL(blob); UI.viewDoc=d; UI.viewBlob=blob;
+  $("#viewTitle").textContent=d.name; const pdf=d.type==="application/pdf";
+  $("#viewBody").innerHTML=pdf?`<iframe src="${viewUrl}" title="${esc(d.name)}"></iframe>`:`<div style="overflow:auto;flex:1;background:#111;display:flex;align-items:center"><img src="${viewUrl}" alt="${esc(d.name)}"></div>`;
+  $("#viewOpen").hidden=!pdf; $("#viewShare").hidden=!(navigator.canShare);
+  $("#viewDlg").showModal();
+}
+$("#viewDlg").addEventListener("close",()=>{ $("#viewBody").innerHTML=""; });
+$("#viewOpen").onclick=()=>{ if(viewUrl) window.open(viewUrl,"_blank"); };
+$("#viewMore").onclick=()=>openDocForm(UI.viewDoc);
+$("#viewShare").onclick=async()=>{ const d=UI.viewDoc, b=UI.viewBlob; if(!d||!b) return;
+  const ext=d.type==="application/pdf"?"pdf":(d.type.split("/")[1]||"jpg").replace("jpeg","jpg");
+  const f=new File([b],`${d.name.replace(/[\\/:*?"<>|]/g,"_")}.${ext}`,{type:d.type});
+  try{ if(navigator.canShare&&navigator.canShare({files:[f]})) await navigator.share({files:[f],title:d.name}); else toast("Sharing files isn't supported here"); }catch(e){ if(e&&e.name!=="AbortError") toast("Couldn't share"); } };
+loadDocs();
 
 function exportKml(t){
   const x=s=>esc(s);
